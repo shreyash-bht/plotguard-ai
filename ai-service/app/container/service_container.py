@@ -22,7 +22,7 @@ class ServiceContainer:
         if ServiceContainer._instance is not None:
             raise RuntimeError("Use ServiceContainer.get_service_container() instead")
 
-        self._embedding_service = EmbeddingService(settings.embedding_model)
+        self._embedding_service = EmbeddingService(settings.embedding_model, settings.ollama_base_url)
         self._chat_model = self._create_chat_model(settings)
         self._chunk_reranker = ChunkReranker()
         self._retrieval_service = RetrievalService(settings.database_url, self._chunk_reranker, settings.enable_reranking)
@@ -63,13 +63,13 @@ class ServiceContainer:
         return self._chatbot_service
 
     def _create_chat_model(self, settings: Settings):
-        return self._build_chat_model(settings.chat_llm)
+        return self._build_chat_model(settings.chat_llm, settings.ollama_base_url)
 
     def _create_contextualizer_model(self, settings: Settings):
-        return self._build_chat_model(settings.contextualizer)
+        return self._build_chat_model(settings.contextualizer, settings.ollama_base_url)
 
     @staticmethod
-    def _build_chat_model(llm_config: dict):
+    def _build_chat_model(llm_config: dict, ollama_base_url: str):
         provider = llm_config["provider"]
         if provider == "gemini":
             return GeminiChatModel(llm_config["gemini"]["model"], llm_config["gemini"]["api_key"])
@@ -84,4 +84,4 @@ class ServiceContainer:
                 openrouter_config["api_key"],
                 openrouter_config["base_url"],
             )
-        return OllamaChatModel(llm_config["ollama"]["model"])
+        return OllamaChatModel(llm_config["ollama"]["model"], ollama_base_url)

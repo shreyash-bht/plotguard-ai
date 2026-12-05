@@ -59,6 +59,25 @@ uvicorn app.main:app --port 8000
 cd frontend && npm install && npm run dev   # → http://localhost:3000
 ```
 
+## Running with Docker
+
+Docker Compose builds the core API, AI service, and frontend. It reuses the
+existing Postgres container (`pg_db`) and your host Ollama, so current data and
+models are preserved.
+
+```bash
+cp .env.docker.example .env   # optional overrides
+docker compose up --build     # → http://localhost:3000
+```
+
+- Stop the native stack first: the containers publish `:3000` and `:8080`.
+- The AI service is not published; only the core API can reach it.
+- Containers reach Postgres and Ollama via `host.docker.internal`. Ollama must
+  listen beyond loopback (`OLLAMA_HOST=0.0.0.0:11434`), and `pg_db` must be
+  running because the core API runs the Flyway migrations.
+- `ai-service/.env` is passed to the container at runtime; keys are never baked
+  into images. Use `docker compose logs -f api|ai|web` to follow logs.
+
 ## Status
 
 Under active development. The retrieval pipeline, evaluation, and AI capabilities are still evolving.
