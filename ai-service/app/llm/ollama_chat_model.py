@@ -4,10 +4,11 @@ from app.llm.chat_model import ChatModel
 
 
 class OllamaChatModel(ChatModel):
-    def __init__(self, ollama_llm_model):
+    def __init__(self, ollama_llm_model, base_url):
         super().__init__()
         self.llm = ChatOllama(
             model=ollama_llm_model,
+            base_url=base_url,
             temperature=0.2
         )
 

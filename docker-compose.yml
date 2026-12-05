@@ -1,0 +1,84 @@
+# PlotGuard stack: api + ai + web.
+#
+# Reuses the existing Postgres container ("pg_db") and the host Ollama instance,
+# so existing demo data is preserved. Stop any native services first: api (:8080)
+# and web (:3000) publish the same ports.
+name: plotguard
+
+services:
+  api:
+    build:
+      context: ./api
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://host.docker.internal:5432/postgres}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+      AI_SERVICE_BASE_URL: http://ai:8000/api/ai
+      TZ: UTC
+      JAVA_TOOL_OPTIONS: -Duser.timezone=UTC
+    # Optional root .env can override the JWT secret and datasource.
+    env_file:
+      - path: .env
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      # Tomcat binds the port only after Flyway has migrated the schema.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  ai:
+    build:
+      context: ./ai-service
+    # Internal only: no ports are published. The core API reaches it at :8000.
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-admin}@host.docker.internal:5432/postgres
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      TZ: UTC
+    # Keys from ai-service/.env stay out of the image; root .env wins if present.
+    env_file:
+      - path: ./ai-service/.env
+        required: false
+      - path: .env
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      # Persist downloaded model weights across rebuilds.
+      - hf_cache:/root/.cache/huggingface
+      - torch_cache:/root/.cache/torch
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ai/v1/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        CORE_API_ORIGIN: http://api:8080
+    ports:
+      - "3000:3000"
+    environment:
+      CORE_API_ORIGIN: http://api:8080
+      NEXT_PUBLIC_API_BASE_URL: /api/core
+      TZ: UTC
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  hf_cache:
+  torch_cache:
