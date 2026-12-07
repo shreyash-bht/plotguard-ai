@@ -70,5 +70,5 @@ class ChatModel(ABC):
         pass
 
     @abstractmethod
-    def with_structured_output(self, prompt, output_schema):
+    def with_structured_output(self, output_schema, include_raw: bool = False):
         pass

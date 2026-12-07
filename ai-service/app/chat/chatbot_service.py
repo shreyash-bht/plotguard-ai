@@ -5,6 +5,7 @@ from app.llm.chat_model import ChatModel
 from app.rag.rag_service import RAGService
 from app.chat.chat_repository import PostgresChatRepository, ChatMessage
 from app.schema.chat_metadata import ChatMetadata
+from app.schema.token_usage import TokenUsage
 
 logger = logging.getLogger("ai-app.chatbot")
 
@@ -49,7 +50,7 @@ class ChatbotService:
 
         chat_history = self._chat_repository.get_chat_history(conversation_id)
         formatted_chat_history = self._format_history(chat_history)
-        routed = self._query_contextualizer.contextualize(user_question, formatted_chat_history)
+        routed, router_usage = self._query_contextualizer.contextualize(user_question, formatted_chat_history)
         logger.info(
             "route: intent=%s confidence=%s scope=%s conversation_id=%s",
             routed.intent, routed.confidence, routed.episode_scope, conversation_id,
@@ -89,9 +90,22 @@ class ChatbotService:
         self._chat_repository.save_turn(conversation_id, user_question, routed.query, ai_response)
         elapsed_time = time.perf_counter() - start_time
         logger.debug(f"Time required to process the request : {elapsed_time}")
+
+        generation_usage = TokenUsage.from_usage_metadata(usage_metadata)
+        total_usage = TokenUsage.sum(router_usage, generation_usage)
+        logger.info(
+            "token usage: router=%d generation=%d total=%d",
+            router_usage.total_tokens if router_usage else 0,
+            generation_usage.total_tokens if generation_usage else 0,
+            total_usage.total_tokens if total_usage else 0,
+        )
         if is_send_metadata:
-            chat_metadata = ChatMetadata(contextualized_query=routed.query, 
-                                        generation_time_seconds=elapsed_time, 
-                                        token_usage=usage_metadata, 
-                                        used_chunks=relevant_context.retrieved_chunks if relevant_context else [])
+            chat_metadata = ChatMetadata(
+                contextualized_query=routed.query,
+                generation_time_seconds=elapsed_time,
+                router_token_usage=router_usage,
+                generation_token_usage=generation_usage,
+                total_token_usage=total_usage,
+                used_chunks=relevant_context.retrieved_chunks if relevant_context else [],
+            )
         return ai_response, chat_metadata

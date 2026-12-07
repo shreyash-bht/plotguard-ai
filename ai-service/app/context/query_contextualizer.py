@@ -1,5 +1,6 @@
 from app.llm.chat_model import ChatModel
 from app.schema.routed_query import RoutedQuery, parse_episode_scope
+from app.schema.token_usage import TokenUsage
 
 import logging
 
@@ -107,13 +108,13 @@ Latest user question:
 class QueryContextualizer():
     def __init__(self, chat_model: ChatModel):
         self._chat_model = chat_model
-        self._router_llm = self._chat_model.with_structured_output(RoutedQuery)
+        self._router_llm = self._chat_model.with_structured_output(RoutedQuery, include_raw=True)
 
     def contextualize(
         self,
         question: str,
         conversation_history: list[dict[str, str]],
-    ) -> RoutedQuery:
+    ) -> tuple[RoutedQuery, TokenUsage | None]:
         history = self._format_history(conversation_history)
 
         prompt = SYSTEM_PROMPT.format(
@@ -121,18 +122,29 @@ class QueryContextualizer():
             question=question,
         )
 
+        router_usage = None
         try:
-            routed = self._router_llm.invoke(prompt)
+            result = self._router_llm.invoke(prompt)
+            raw = result.get("raw") if isinstance(result, dict) else None
+            router_usage = TokenUsage.from_usage_metadata(
+                getattr(raw, "usage_metadata", None)
+            )
+            routed = result.get("parsed") if isinstance(result, dict) else result
+            if routed is None:
+                raise ValueError("router returned no parsed result")
         except Exception:
             # Malformed/failed structured output must never fail the chat:
             # fall back to today's safest behavior (full retrieval).
             logger.exception("router structured output failed; falling back to LENGTHY")
-            return RoutedQuery(
-                query=question,
-                was_contextualized=False,
-                intent="LENGTHY",
-                confidence="low",
-                episode_scope=parse_episode_scope(question),
+            return (
+                RoutedQuery(
+                    query=question,
+                    was_contextualized=False,
+                    intent="LENGTHY",
+                    confidence="low",
+                    episode_scope=parse_episode_scope(question),
+                ),
+                router_usage,
             )
 
         if not routed.episode_scope:
@@ -147,7 +159,7 @@ class QueryContextualizer():
             routed.episode_scope,
             routed.was_contextualized,
         )
-        return routed
+        return routed, router_usage
 
     def _format_history(
         self,

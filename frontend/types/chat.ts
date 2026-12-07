@@ -22,10 +22,18 @@ export interface RetrievedChunk {
   rerank_score: number | null;
 }
 
+export interface TokenUsage {
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+}
+
 export interface ChatMetadata {
   contextualized_query: string;
   generation_time_seconds: number;
-  token_usage: unknown;
+  router_token_usage: TokenUsage | null;
+  generation_token_usage: TokenUsage | null;
+  total_token_usage: TokenUsage | null;
   used_chunks: RetrievedChunk[];
 }
 
