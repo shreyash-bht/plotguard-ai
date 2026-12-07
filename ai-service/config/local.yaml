@@ -9,10 +9,10 @@ embedding:
   interval_seconds: ${EMBEDDING_INTERVAL_SECONDS:120}
 
 chat_llm:
-  provider: ${CHAT_LLM_PROVIDER:ollama}
+  provider: ${CHAT_LLM_PROVIDER:gemini}
 
   gemini:
-    model: ${GEMINI_LLM_MODEL:gemini-3.5-flash}
+    model: ${GEMINI_LLM_MODEL:gemini-3.5-flash-lite}
     api_key: ${GEMINI_API_KEY}
 
   ollama:
@@ -24,10 +24,10 @@ chat_llm:
     base_url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
 
 contextualizer:
-  provider: ${CONTEXTUALIZER_PROVIDER:ollama}
+  provider: ${CONTEXTUALIZER_PROVIDER:gemini}
 
   gemini:
-    model: ${GEMINI_LLM_MODEL:gemini-3.5-flash}
+    model: ${GEMINI_LLM_MODEL:gemini-3.5-flash-lite}
     api_key: ${GEMINI_API_KEY}
 
   ollama:
