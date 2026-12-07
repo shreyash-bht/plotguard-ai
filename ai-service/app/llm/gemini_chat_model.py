@@ -20,5 +20,5 @@ class GeminiChatModel(ChatModel):
         response = llm.invoke(messages)
         return response.content[0]['text'], response.usage_metadata
     
-    def with_structured_output(self, output_schema):
-        return self.llm.with_structured_output(output_schema)
+    def with_structured_output(self, output_schema, include_raw: bool = False):
+        return self.llm.with_structured_output(output_schema, include_raw=include_raw)

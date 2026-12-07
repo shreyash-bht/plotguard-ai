@@ -134,7 +134,8 @@ Internal only — never called by the browser. Spring calls
   - Chat history is fetched server-side from Postgres by `conversation_id` (last 10 turns).
   - `max_story_order` is the live spoiler boundary used for retrieval per request.
   - `chat_metadata` contains `contextualized_query`, `generation_time_seconds`,
-    `token_usage`, `used_chunks[]`.
+    `router_token_usage`, `generation_token_usage`, `total_token_usage`,
+    and `used_chunks[]`.
 - `POST /v1/test/conversations`, `POST/GET /v1/story-unit-data` — test/ingestion
   surface, not frontend, not publicly reachable.
 - No auth checks in the AI service; access control is network-level.
